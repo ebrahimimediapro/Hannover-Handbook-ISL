@@ -453,20 +453,16 @@ a, button, summary, label { touch-action: manipulation; -webkit-tap-highlight-co
 .md-footer-meta .md-social__link.isl-foot__link svg { width: 0.85rem; height: 0.85rem; max-height: none; fill: currentColor; }
 .md-footer-meta .md-social__link.isl-foot__link:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
 
-/* Comment box: an invitation, not a form (tools/mkdocs_hooks.py COMMENTS) */
-.isl-comments { margin-top: 1.4rem; padding: 1.1rem 1.2rem; border: 1px solid color-mix(in srgb, var(--md-primary-fg-color) 22%, transparent); border-radius: 0.9rem; background: color-mix(in srgb, var(--md-primary-fg-color) 4%, transparent); }
+/* Comment box: one quiet invitation line with small buttons (tools/mkdocs_hooks.py COMMENTS) */
+.isl-comments { margin-top: 1.4rem; padding: 1rem 0 0; border: 0; border-top: 1px solid var(--md-default-fg-color--lightest); border-radius: 0; background: none; }
 .md-typeset .isl-comments p { margin: 0; }
-.md-typeset .isl-comments__title { font-size: 0.95em; font-weight: 700; color: var(--md-default-fg-color); }
-.md-typeset .isl-comments__lead { margin-top: 0.3rem !important; color: var(--md-default-fg-color--light); }
-.md-typeset .isl-comments__chips { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.85rem !important; }
-.md-typeset a.isl-chip-act { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.85rem; border-radius: 2rem; background: var(--md-primary-fg-color); color: #fff; font-size: 0.85em; font-weight: 600; text-decoration: none; transition: transform 0.12s ease, background 0.12s ease; }
-.md-typeset a.isl-chip-act:hover, .md-typeset a.isl-chip-act:focus-visible { background: var(--md-accent-fg-color); color: #fff; transform: translateY(-1px); }
-.md-typeset .isl-comments__more { margin-top: 0.7rem !important; }
-.md-typeset .isl-comments-load { padding: 0; border: 0; background: none; font: inherit; font-size: 0.85em; color: var(--md-typeset-a-color); cursor: pointer; }
-.md-typeset .isl-comments-load:hover { text-decoration: underline; }
-.md-typeset .isl-comments__note { margin-top: 0.7rem !important; font-size: 0.72em; line-height: 1.8; color: var(--md-default-fg-color--lighter); }
-[data-md-color-scheme="slate"] .md-typeset a.isl-chip-act { background: #4a78b3; }
-@media (prefers-reduced-motion: reduce) { .md-typeset a.isl-chip-act { transition: none; } }
+.md-typeset .isl-comments__title { font-weight: 700; color: var(--md-default-fg-color); }
+.md-typeset .isl-comments__title span { font-weight: 400; color: var(--md-default-fg-color--light); }
+.md-typeset .isl-comments__chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.6rem !important; }
+.md-typeset a.isl-chip-act, .md-typeset .isl-comments-load { display: inline-flex; align-items: center; padding: 0.25rem 0.75rem; border: 1px solid var(--md-default-fg-color--lighter); border-radius: 1rem; background: none; color: var(--md-default-fg-color); font: inherit; font-size: 0.8em; line-height: 1.4; text-decoration: none; cursor: pointer; transition: border-color 0.12s ease, color 0.12s ease; }
+.md-typeset a.isl-chip-act:hover, .md-typeset a.isl-chip-act:focus-visible, .md-typeset .isl-comments-load:hover, .md-typeset .isl-comments-load:focus-visible { border-color: var(--md-accent-fg-color); color: var(--md-accent-fg-color); }
+.md-typeset .isl-comments__note { margin-top: 0.5rem !important; font-size: 0.72em; color: var(--md-default-fg-color--lighter); }
+.md-typeset .isl-comments__note a { color: inherit; text-decoration: underline; }
 
 /* Sources: folded under their own heading — click the heading to open (tools/mkdocs_hooks.py _reading) */
 .md-typeset details.isl-srcfold { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: inherit; overflow: visible; }

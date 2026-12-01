@@ -383,17 +383,16 @@ EXPERIENCES = re.compile(r'<h2 id="[^"]*">\s*[۶۷]\.\s*تجربه دانشجو�
 
 COMMENTS = """
 <div class="isl-comments" id="isl-comments" data-repo="{repo}">
-<p class="isl-comments__title">این صفحه را با هم کامل‌تر کنیم</p>
-<p class="isl-comments__lead">شما همین تازگی از این مسیر گذشته‌اید؛ همان چیزی که می‌دانید، کار نفر بعدی را راحت می‌کند. یک جمله هم کافی است.</p>
+<p class="isl-comments__title">این صفحه را با هم کامل‌تر کنیم <span>— یک جمله هم کافی است.</span></p>
 <p class="isl-comments__chips">
-<a class="isl-chip-act" href="{form}" target="_blank" rel="noopener"><span aria-hidden="true">✍️</span> تجربه‌ام را می‌نویسم</a>
-<a class="isl-chip-act" href="{idea}" target="_blank" rel="noopener"><span aria-hidden="true">➕</span> چیزی جا افتاده</a>
-<a class="isl-chip-act" href="{error}" target="_blank" rel="noopener"><span aria-hidden="true">✏️</span> این‌جا اشتباه است</a>
+<a class="isl-chip-act" href="{form}" target="_blank" rel="noopener">تجربه‌ام را می‌نویسم</a>
+<a class="isl-chip-act" href="{idea}" target="_blank" rel="noopener">چیزی جا افتاده</a>
+<a class="isl-chip-act" href="{error}" target="_blank" rel="noopener">این‌جا اشتباه است</a>
+<button type="button" class="isl-comments-load">نظرهای دیگران</button>
 </p>
-<p class="isl-comments__more"><button type="button" class="isl-comments-load">💬 نظرهای دیگران را ببینید و بنویسید</button></p>
-<p class="isl-comments__note">نظرها عمومی‌اند و با نام کاربری GitHub ثبت می‌شوند. اطلاعات شخصی (نشانی، شماره پرونده، پاسپورت) ننویسید؛ تاریخ تجربه را بنویسید. <a href="{github}/blob/main/COMMENTS.md" target="_blank" rel="noopener">قواعد</a> · پیش از کلیک، هیچ چیزی از utteranc.es یا GitHub بارگذاری نمی‌شود.</p>
+<p class="isl-comments__note">نظرها عمومی‌اند؛ اطلاعات شخصی ننویسید. <a href="{github}/blob/main/COMMENTS.md" target="_blank" rel="noopener">قواعد</a></p>
 <div class="isl-comments-box"></div>
-<noscript><p>برای دیدن نظرها جاوااسکریپت لازم است؛ از دکمه‌های بالا استفاده کنید.</p></noscript>
+<noscript><p>برای دیدن نظرها جاوااسکریپت لازم است.</p></noscript>
 </div>
 """
 
