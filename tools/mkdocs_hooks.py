@@ -437,6 +437,54 @@ def on_page_content(html, page, config, files, **kwargs):
 CONTACT_LABELS = ("نام رسمی", "نشانی", "راه تماس")
 
 
+LATIN = re.compile(r"[A-Za-zÀ-ÿß]")
+PERSIAN = re.compile(r"[\u0600-\u06FF]")
+
+
+def _script_lines(part):
+    """Split a value at « — », «،» and «؛» (outside tags, links and brackets) and put German and Persian
+    on separate lines: each Latin piece gets its own line, neighbouring Persian pieces
+    stay together («ساختمان ۱۱۰۶، اتاق ۰۲۹»). Text that is all one script is left as it is."""
+    pieces, seps, cur, depth = [], [""], "", 0
+    for chunk in re.split(r"(<[^>]+>)", part):
+        if chunk.startswith("<"):
+            if re.match(r"<(a|sup)\b", chunk):
+                depth += 1
+            elif re.match(r"</(a|sup)>", chunk):
+                depth -= 1
+            cur += chunk
+            continue
+        if depth:
+            cur += chunk
+            continue
+        last, paren = 0, cur.count("(") - cur.count(")")   # never split inside (…)
+        for m in re.finditer(r"\s+[—–]\s+|\s*[،؛]\s*|[()]", chunk):
+            if m.group(0) in "()":
+                paren += 1 if m.group(0) == "(" else -1
+            elif paren <= 0:
+                cur += chunk[last:m.start()]
+                pieces.append(cur)
+                seps.append(m.group(0).strip())
+                cur, last = "", m.end()
+        cur += chunk[last:]
+    pieces.append(cur)
+    kept = [(sep, x.strip()) for sep, x in zip(seps, pieces) if re.sub(r"<[^>]+>|\s", "", x)]
+    pieces = [x for _, x in kept]
+
+    def latin(x):
+        text = re.sub(r"<sup\b.*?</sup>|<[^>]+>", "", x, flags=re.S)
+        return not PERSIAN.search(text)   # German/English (or a number, an address) only
+    if len(pieces) < 2 or len({latin(x) for x in pieces}) == 1:
+        return [part]
+    lines = []
+    for sep, x in kept:
+        if lines and not latin(x) and not latin(lines[-1]):
+            lines[-1] += ("؛ " if sep == "؛" else "، ") + x
+        else:
+            lines.append(x)
+    return lines
+
+
 def _tap_links(text):
     """Plain e-mail addresses and phone numbers (outside links) become mailto:/tel: links."""
     chunks = re.split(r"(<a\b.*?</a>|<[^>]+>)", text, flags=re.S)
@@ -464,8 +512,11 @@ def _contact_cards(html):
             value = p.group(2).strip()
             value = _tap_links(value)
             parts = [x.strip() for x in value.split(" · ")]
-            if len(parts) > 1 and all(x.count("<a ") == x.count("</a>") for x in parts):
-                value = "".join(f'<span class="isl-kv__part">{x}</span>' for x in parts)
+            if not all(x.count("<a ") == x.count("</a>") for x in parts):
+                parts = [value]
+            lines = [line for part in parts for line in _script_lines(part)]
+            if len(lines) > 1:
+                value = "".join(f'<span class="isl-kv__part">{x}</span>' for x in lines)
             rows.append(f'<li><span class="isl-kv__k">{p.group(1).strip()}</span>'
                         f'<span class="isl-kv__v">{value}</span></li>')
         return '<ul class="isl-kv">\n' + "\n".join(rows) + "\n</ul>"
