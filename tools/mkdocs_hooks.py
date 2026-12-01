@@ -153,7 +153,7 @@ def _meta_alert(kind, body):
         if key.startswith(("تاریخ آخرین بررسی", "Last reviewed")):
             parts.append(f"بررسی‌شده: {value}")
         elif key.startswith(("بخش", "Section")):
-            parts.append(value)
+            continue                                  # shown in the breadcrumb above the title
         elif "منابع" in key or "Accessed" in key:
             parts.append(f"منابع: {value}")
         else:
@@ -260,7 +260,6 @@ def _calm_home(html):
 
 H2 = re.compile(r'<h2 id="([^"]*)">([۰-۹0-9]+)\.\s*')
 PROCEDURE = re.compile(r'(<h2 id="[^"]*">(?:(?!</h2>).)*مراحل(?:(?!</h2>).)*</h2>\s*)<ol>', re.S)
-SOURCES = re.compile(r'<h2 id="[^"]*">(?:(?!</h2>).)*منابع و پیوندهای رسمی(?:(?!</h2>).)*</h2>', re.S)
 META_P = re.compile(r'<p class="isl-meta">(.*?)</p>\s*', re.S)
 
 
@@ -286,31 +285,122 @@ def _page_head(html):
     return html if h1 == -1 else html[: h1 + 5] + head + html[h1 + 5:]
 
 
+# Each standard section becomes a question card the reader opens (details/summary).
+# The heading stays in the page (visually hidden) so anchors, search and screen readers
+# keep working; the card shows a short question instead.
+QUESTIONS = [
+    ("چه کسی به آن نیاز دارد", "🙋", "آیا به من مربوط است؟"),
+    ("مراحل انجام کار", "✅", "چه کار کنم؟"),
+    ("مدارک و هزینه", "📄", "چه مدارکی؟ چقدر هزینه؟"),
+    ("نهاد مسئول", "📍", "کجا بروم؟ با چه کسی؟"),
+    ("منابع و پیوندهای رسمی", "🔗", "منابع رسمی"),
+    ("تجربه دانشجویان", "💬", "تجربه بقیه"),
+]
+H2_FULL = re.compile(r'<h2 id="([^"]*)">(.*?)</h2>', re.S)
+
+
+def _hint(kind, body):
+    rows = max(len(re.findall(r"<tr>", body)) - 1, 0)
+    if kind == "مراحل انجام کار":
+        n = len(re.findall(r"<li>", body.split("</ol>")[0])) if "<ol" in body else 0
+        return f"{_num(n)} قدم" if n else ""
+    if kind in ("مدارک و هزینه", "منابع و پیوندهای رسمی") and rows:
+        return f"{_num(rows)} {'منبع' if kind.startswith('منابع') else 'مورد'}"
+    if kind == "تجربه دانشجویان":
+        items = [li for li in re.findall(r"<li>(.*?)</li>", body, re.S) if "هنوز تجربه‌ای" not in li]
+        return f"{_num(len(items))} تجربه" if items else "هنوز تجربه‌ای نیست"
+    return ""
+
+
 def _reading(html):
-    """Calmer body: numbered headings, the steps as a timeline, the sources folded."""
-    html = H2.sub(lambda m: f'<h2 id="{m.group(1)}"><span class="isl-n">{m.group(2)}.</span> ', html)
+    """Goal as a short lead; every other section a closed question card; steps as a timeline."""
     html = PROCEDURE.sub(r'\1<ol class="isl-procedure">', html, count=1)
-    src = SOURCES.search(html)
-    if src:
-        end = _section_end(html, src.end())
-        body = html[src.end():end]
-        hr = body.rfind("<hr")
-        tail = ""
-        if hr != -1:
-            body, tail = body[:hr], body[hr:]
-        rows = max(len(re.findall(r"<tr>", body)) - 1, 0)
-        label = f"فهرست {_num(rows)} منبع و نتیجه بررسی پیوندها" if rows else "فهرست منابع"
-        html = (html[: src.end()] + f'<details class="isl-sources"><summary>{label}</summary>{body}</details>'
-                + tail + html[end:])
+    heads = list(H2_FULL.finditer(html))
+    if not heads or "هدف" not in heads[0].group(2):
+        return html
+    tail_at = len(html)
+    for end in ("<hr", '<div class="isl-about"'):
+        pos = html.find(end, heads[-1].end())
+        if pos != -1:
+            tail_at = min(tail_at, pos)
+    out, cards = html[: heads[0].start()], 0
+    for i, h in enumerate(heads):
+        end = heads[i + 1].start() if i + 1 < len(heads) else tail_at
+        body = html[h.end():end]
+        title = re.sub(r"<[^>]+>", "", h.group(2)).replace("¶", "")
+        heading = f'<h2 id="{h.group(1)}" class="isl-q__h">{h.group(2)}</h2>'
+        if i == 0:
+            out += f'<section class="isl-goal">{heading}{body}</section>'
+            continue
+        kind, icon, question = next(((k, ic, q) for k, ic, q in QUESTIONS if k in title),
+                                    ("", "📌", re.sub(r"^[۰-۹0-9]+\.\s*", "", title).strip()))
+        hint = _hint(kind, body)
+        if not cards:
+            out += '<div class="isl-cards-q"><p class="isl-cards-q__head">این صفحه را خودتان باز کنید: <button type="button" class="isl-openall" hidden>همه را باز کن</button></p>'
+        cards += 1
+        out += (f'<details class="isl-q"><summary>{heading}'
+                f'<span class="isl-q__label" data-icon="{icon}" aria-hidden="true">{question}</span>'
+                + (f'<span class="isl-q__hint" aria-hidden="true">{hint}</span>' if hint else "")
+                + f'</summary><div class="isl-q__body">{body}</div></details>')
+    if cards:
+        out += "</div>"
+    return out + html[tail_at:]
+
+
+_titles = {}
+
+
+def _title(page):
+    """Short page title (from the first line of its file: other pages may not be read yet)."""
+    if page.file.src_uri not in _titles:
+        head = Path(page.file.abs_src_path).read_text(encoding="utf-8").split("\n", 1)[0]
+        _titles[page.file.src_uri] = _short(head.lstrip("# ").strip())
+    return _titles[page.file.src_uri]
+
+
+def _rel(page, url):
+    return "../" * page.url.count("/") + url
+
+
+def _wayfinding(html, page):
+    """Above the title: where am I (breadcrumb) and, folded, the pages of this section.
+    At the end: previous and next page as two cards. (The side menus are hidden.)"""
+    section = page.parent
+    if section is None:
+        return html
+    pages = [c for c in section.children if c.is_page]
+    index = next((c for c in pages if c.file.src_uri.endswith("README.md")), None)
+    crumbs = f'<a href="{_rel(page, "")}">خانه</a>'
+    if index is not None and index is not page:
+        crumbs += f' <span aria-hidden="true">›</span> <a href="{_rel(page, index.url)}">{re.sub(r"^بخش\s*\S+\s*[—–-]\s*", "", section.title)}</a>'
+    items = "".join(
+        (f'<li><a href="{_rel(page, c.url)}" aria-current="page">{_title(c)}</a></li>' if c is page
+         else f'<li><a href="{_rel(page, c.url)}">{_title(c)}</a></li>')
+        for c in pages if c is not index)
+    top = (f'<div class="isl-topbar"><nav class="isl-crumbs" aria-label="مسیر">{crumbs}</nav>'
+           + ("" if page is index else
+              f'<details class="isl-sectionnav"><summary>صفحه‌های این بخش</summary><ol>{items}</ol></details>')
+           + '</div>')
+    h1 = html.find("<h1")
+    html = html[:h1] + top + html[h1:] if h1 != -1 else top + html
+    pager = ""
+    for other, label, cls in ((page.next_page, "بعدی", "next"), (page.previous_page, "قبلی", "prev")):
+        if other is not None and other.url:
+            pager += (f'<a class="isl-pager__{cls}" href="{_rel(page, other.url)}">'
+                      f'<small>{label}</small><span>{_title(other)}</span></a>')
+    if pager:
+        pos = html.find("<hr", max(h1, 0))
+        pos = html.find('<div class="isl-about"') if pos == -1 else pos
+        block = f'<nav class="isl-pager" aria-label="صفحه قبلی و بعدی">{pager}</nav>'
+        html = html + block if pos == -1 else html[:pos] + block + html[pos:]
     return html
 
 
 def on_page_markdown(markdown, page, config, files, **kwargs):
     # Home page: one column. Reading pages: section menu on one side, «on this page» on the other.
-    if page.file.src_uri == "README.md":
-        hide = list(page.meta.get("hide", []))
-        hide += [h for h in ("toc", "navigation") if h not in hide]
-        page.meta["hide"] = hide
+    hide = list(page.meta.get("hide", []))
+    hide += [h for h in ("toc",) + (("navigation",) if page.file.src_uri == "README.md" else ()) if h not in hide]
+    page.meta["hide"] = hide   # reading pages: the side menu is hidden on wide screens by CSS (kept in the phone drawer)
     _about[0] = ""
     markdown = DISCLAIMER.sub(_disclaimer, markdown)
     markdown = ALERT.sub(lambda m: _meta_alert(m.group(1), m.group(2)) or _admonition(m.group(1), m.group(2)), markdown)
@@ -352,7 +442,7 @@ def on_page_content(html, page, config, files, **kwargs):
         form = f"{GITHUB}/issues/new?template=experience.md&title=%5Bhandbook/{page.file.src_uri}%5D%20"
         box = COMMENTS.format(repo=GITHUB.split("github.com/")[1], github=GITHUB, form=form)
         html = html[:cut] + box + html[cut:]
-    return html if home else _reading(html)
+    return html
 
 
 def on_nav(nav, config, files, **kwargs):
@@ -394,7 +484,13 @@ def on_post_page(output, page, config, **kwargs):
         if not re.search(r"[A-Za-zÄÖÜäöüß]", m.group(3)):
             return m.group(0)
         return f'{m.group(1)}{m.group(2)}<span class="isl-tail">{m.group(3)}</span>{m.group(4)}'
-    return ELLIPSIS.sub(tail, output)
+    output = ELLIPSIS.sub(tail, output)
+    if page.file.src_uri != "README.md":
+        # After the search index has read the page: cards and wayfinding change only the look.
+        start, end = output.find("<h1"), output.find("</article>")
+        if start != -1 and end != -1:
+            output = output[:start] + _wayfinding(_reading(output[start:end]), page) + output[end:]
+    return output
 
 
 DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
